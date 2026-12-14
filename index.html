@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dutch Words</title>
+
+  <!-- Phone app settings: icon, name, full screen -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Dutch Words">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#FFF8EE">
+
+  <!-- ============================================================
+       CSS: HOW THE APP LOOKS
+       ============================================================ -->
+  <style>
+    /* Our colour palette. Change a colour here and it changes everywhere. */
+    :root {
+      --delft: #1F4E9C;   /* main colour: buttons, headers */
+      --orange: #FF7A00;  /* sound buttons, streak */
+      --cream: #FFF8EE;   /* background */
+      --ink: #1D2433;     /* text */
+      --muted: #5A6275;   /* softer text */
+      --line: #E8DCC8;    /* borders */
+      --green: #2E9E5B;   /* correct */
+      --red: #D94848;     /* wrong */
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+    }
+
+    #app {
+      max-width: 420px;
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Screens with the menu at the bottom need room for it */
+    #app.with-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    /* Drawings (prepositions) */
+    .pic { display: inline-block; vertical-align: middle; }
+    .pic svg { width: 100%; height: auto; display: block; }
+
+    /* Top bar: back arrow, title and TR/EN switch */
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
+    .top-left { display: flex; align-items: center; gap: 8px; }
+    .back { border: none; background: transparent; color: var(--delft); font-size: 22px; padding: 0 4px; }
+    .top-title { color: var(--delft); font-weight: 600; font-size: 15px; }
+    .lang-switch { display: flex; background: #EFE4D2; border-radius: 14px; padding: 2px; }
+    .lang-switch button { border: none; background: transparent; color: var(--ink); border-radius: 12px; padding: 4px 12px; font-size: 13px; }
+    .lang-switch button.active { background: var(--delft); color: #FFFFFF; }
+
+    /* The top bar of the main screens stays at the top while you scroll */
+    .top.sticky { position: sticky; top: 0; z-index: 5; background: var(--cream); margin: -20px -20px 10px; padding: 14px 20px 10px; border-bottom: 1px solid var(--line); }
+
+    /* Streak counter (🔥) in the top bar: grey until you practise today */
+    .streak { border: none; background: #FFF0E0; color: #8A3F00; border-radius: 14px; padding: 5px 12px; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+    .streak .flame { font-size: 17px; }
+    .streak.off { background: #EFE4D2; color: var(--muted); }
+    .streak.off .flame, .streak-big.off { filter: grayscale(1); opacity: 0.5; }
+
+    /* Menu at the bottom: learning path, review, stories */
+    .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: #FFFFFF; border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+    .nav-inner { display: flex; max-width: 420px; margin: 0 auto; }
+    .bottom-nav button { flex: 1; border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; padding: 4px 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .bottom-nav button.active { color: var(--delft); }
+    .nav-icon-wrap { position: relative; }
+    .nav-icon { font-size: 23px; line-height: 1; display: block; }
+    .bottom-nav button:not(.active) .nav-icon { filter: grayscale(0.7); opacity: 0.6; }
+    .nav-badge { position: absolute; top: -6px; left: 16px; background: var(--red); color: #FFFFFF; font-size: 11px; font-weight: 700; border-radius: 9px; padding: 1px 5px; min-width: 18px; text-align: center; }
+
+    /* Progress bars */
+    .progress { height: 6px; background: var(--line); border-radius: 3px; margin-bottom: 18px; }
+    .progress div { height: 6px; background: var(--delft); border-radius: 3px; transition: width 0.3s; }
+    .progress.green div { background: var(--green); }
+
+    /* Learning path */
+    .path-title { font-size: 28px; font-weight: 700; color: var(--delft); margin: 18px 0 2px; }
+    .path-subtitle { color: var(--muted); font-size: 15px; margin: 0 0 6px; }
+    .level-header { font-size: 20px; font-weight: 700; margin: 26px 0 10px; }
+    .level-header span { color: var(--muted); font-weight: 400; font-size: 15px; }
+    .step { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #FFFFFF; border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 10px; color: var(--ink); }
+    .step.current { border: 2px solid var(--delft); }
+    .step.locked { opacity: 0.45; cursor: default; }
+    .step-num { width: 26px; text-align: center; font-size: 14px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+    .step-icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 26px; flex-shrink: 0; overflow: hidden; }
+    .step-icon .pic { width: 42px; }
+    .step-text { flex: 1; min-width: 0; }
+    .step-name { display: block; font-size: 16px; font-weight: 600; }
+    .step-meaning { display: block; font-size: 13px; color: var(--muted); margin: 1px 0 6px; }
+    .step-bar { display: block; height: 5px; background: var(--line); border-radius: 3px; }
+    .step-bar span { display: block; height: 5px; background: var(--green); border-radius: 3px; }
+    .step-status { font-size: 13px; font-weight: 600; flex-shrink: 0; }
+    .badge-next { background: var(--delft); color: #FFFFFF; border-radius: 10px; padding: 3px 9px; font-size: 12px; }
+    .status-done { color: var(--green); font-size: 18px; }
+
+    /* Welcome back / streak in danger card */
+    .notice { background: #EEF2FA; border: 2px solid var(--delft); border-radius: 16px; padding: 14px; margin: 14px 0 4px; }
+    .notice.warm { background: #FFF0E0; border-color: var(--orange); }
+    .notice-title { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+    .notice-text { font-size: 14px; color: var(--muted); margin: 0 0 10px; line-height: 1.4; }
+    .notice .main-button { margin-top: 0; padding: 11px; font-size: 16px; }
+
+    /* Review screen */
+    .panel { background: #FFFFFF; border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 14px 0 0; }
+    .panel .main-button { margin-top: 4px; }
+    .streak-row { display: flex; align-items: center; gap: 14px; }
+    .streak-big { font-size: 46px; line-height: 1; }
+    .streak-count { font-size: 28px; font-weight: 800; color: #8A3F00; margin: 0; }
+    .streak-count span { font-size: 16px; font-weight: 600; }
+    .streak-label { font-size: 14px; color: var(--muted); margin: 2px 0 0; }
+    .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 14px; text-align: center; font-size: 12px; color: var(--muted); }
+    .week .today { font-weight: 700; color: var(--ink); }
+    .day-dot { display: block; width: 28px; height: 28px; margin: 4px auto 0; border-radius: 50%; background: var(--line); line-height: 28px; font-size: 14px; color: #FFFFFF; font-weight: 700; }
+    .day-dot.on { background: var(--orange); }
+    .due-number { font-size: 46px; font-weight: 800; color: var(--delft); margin: 0; text-align: center; line-height: 1.1; }
+    .due-label { text-align: center; color: var(--muted); margin: 2px 0 14px; line-height: 1.4; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin-top: 14px; }
+    .stat { background: #FFFFFF; border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; }
+    .stat b { display: block; font-size: 22px; }
+    .stat span { font-size: 12px; color: var(--muted); }
+
+    /* Category page */
+    .cat-header { display: flex; align-items: center; gap: 14px; margin: 8px 0 16px; }
+    .cat-emoji { width: 64px; height: 64px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 36px; overflow: hidden; }
+    .cat-emoji .pic { width: 58px; }
+    .cat-name { font-size: 24px; font-weight: 700; margin: 0; }
+    .cat-translation { font-size: 15px; color: var(--muted); margin: 2px 0 0; }
+    .cat-count { font-size: 14px; color: var(--muted); margin: 0 0 6px; }
+    .cat-buttons { margin: 4px 0 18px; }
+    .cat-buttons .main-button { margin-top: 0; }
+    .complete { text-align: center; color: var(--green); font-weight: 600; font-size: 16px; margin: 6px 0 16px; }
+    .word-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .word-row.unseen { opacity: 0.45; }
+    .row-emoji { font-size: 24px; width: 44px; text-align: center; font-weight: 600; color: var(--delft); flex-shrink: 0; }
+    .row-emoji .pic { width: 44px; }
+    .row-text { flex: 1; }
+    .row-word { font-size: 16px; font-weight: 600; margin: 0; }
+    .row-meaning { font-size: 13px; color: var(--muted); margin: 1px 0 0; }
+    .word-row .dots { margin-top: 0; }
+    .section-label { font-size: 14px; font-weight: 700; color: var(--muted); margin: 20px 0 6px; }
+
+    /* The word card */
+    .card { background: #FFFFFF; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-bottom: 16px; }
+    .picture { height: 170px; display: flex; align-items: center; justify-content: center; font-size: 92px; font-weight: 700; color: var(--delft); }
+    .picture .pic { width: 230px; }
+    .card-body { padding: 16px 18px 18px; text-align: center; }
+    .article { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 10px; }
+    .article.de { background: #E1EAF8; color: var(--delft); }
+    .article.het { background: #FFE3C7; color: #8A3F00; }
+    .word { font-size: 34px; font-weight: 600; margin: 6px 0 2px; }
+    .sound-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .ipa { color: var(--muted); font-size: 15px; }
+    .speaker { border: none; background: var(--orange); color: var(--ink); border-radius: 50%; width: 36px; height: 36px; font-size: 17px; }
+    .translation-area { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 12px; }
+    .translation { color: var(--delft); font-size: 22px; font-weight: 600; margin: 0; }
+    .example { font-size: 15px; margin: 8px 0 0; }
+    .example-translation { font-size: 14px; color: var(--muted); margin: 2px 0 0; }
+
+    /* Verb conjugation box on the card */
+    .conjugation { background: #F6F1E7; border-radius: 12px; padding: 10px 14px; margin-top: 12px; text-align: left; }
+    .conj-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; font-size: 16px; font-weight: 600; }
+    .conj-grid span, .perfect span { color: var(--muted); font-weight: 400; margin-right: 4px; }
+    .perfect { margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 16px; font-weight: 600; }
+
+    /* Progress dots (5 = learned) */
+    .dots { margin-top: 8px; white-space: nowrap; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--line); margin: 0 2px; }
+    .dot.on { background: var(--green); }
+
+    /* Big buttons */
+    .main-button {
+      margin-top: auto;
+      width: 100%;
+      border: none;
+      background: var(--delft);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 600;
+      padding: 14px;
+      border-radius: 12px;
+    }
+    .second-button {
+      width: 100%;
+      margin-top: 10px;
+      border: 2px solid var(--delft);
+      background: transparent;
+      color: var(--delft);
+      font-size: 17px;
+      font-weight: 600;
+      padding: 12px;
+      border-radius: 12px;
+    }
+    .second-button:disabled { opacity: 0.6; }
+
+    /* Quiz */
+    .question { text-align: center; margin: 24px 0; }
+    .question .emoji-hint { font-size: 56px; margin-bottom: 6px; font-weight: 700; color: var(--delft); }
+    .question .emoji-hint .pic { width: 170px; }
+    .big-speaker { width: 72px; height: 72px; font-size: 30px; }
+    .sentence { font-size: 24px; font-weight: 600; line-height: 1.5; margin: 0 0 8px; }
+    .blank { display: inline-block; min-width: 90px; border-bottom: 3px solid var(--delft); color: var(--delft); padding: 0 4px; }
+    .blank.filled { border-bottom-color: var(--green); color: var(--green); }
+    .option { display: block; width: 100%; text-align: left; background: #FFFFFF; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-size: 16px; margin-bottom: 10px; }
+    .option.correct { background: #E3F4EA; border: 2px solid var(--green); color: #1B5E37; }
+    .option.wrong { background: #FCEBEB; border: 2px solid var(--red); color: #791F1F; }
+    .option.faded { opacity: 0.5; }
+    .feedback { text-align: center; margin: 4px 0 14px; }
+
+    /* Session summary */
+    .done-title { text-align: center; font-size: 26px; font-weight: 700; color: var(--delft); margin: 10px 0 16px; }
+    .streak-win { text-align: center; background: #FFF0E0; border-radius: 18px; padding: 14px; margin: 0 0 16px; animation: pop 0.5s ease-out; }
+    .streak-win .flame-big { font-size: 52px; display: block; }
+    @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+
+    /* Stories */
+    .story-card { background: #FFFFFF; border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 16px 0; }
+    .story-label { font-size: 13px; color: var(--muted); margin: 0; }
+    .story-title { font-size: 24px; font-weight: 700; color: var(--delft); margin: 2px 0 6px; }
+    .story-hint { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+    .story-line { padding: 10px 0; border-top: 1px dashed var(--line); }
+    .story-nl { font-size: 19px; line-height: 1.6; margin: 0; }
+    .story-word { border: none; background: #EEF2FA; color: var(--delft); font-size: 19px; font-weight: 600; padding: 0 4px; border-radius: 6px; }
+    .story-word.verb { background: #FFF0E0; color: #8A3F00; }
+    .story-tr { font-size: 14px; color: var(--muted); margin: 4px 0 0; }
+    .story-info { margin: 6px 0 0; font-size: 14px; background: #F6F1E7; border-radius: 10px; padding: 6px 10px; }
+    .story-blank { display: inline-block; min-width: 80px; text-align: center; border-bottom: 3px solid var(--delft); color: var(--delft); font-size: 19px; font-weight: 600; padding: 0 4px; }
+    .story-blank.right { border-bottom-color: var(--green); color: var(--green); }
+    .story-blank.missed { border-bottom-color: var(--red); color: var(--red); }
+    .blank-hint { font-size: 12px; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .chip { border: 1px solid var(--line); background: #FFFFFF; color: var(--ink); border-radius: 18px; padding: 7px 14px; font-size: 15px; }
+    .chip.correct { background: #E3F4EA; border: 2px solid var(--green); color: #1B5E37; }
+    .chip.wrong { background: #FCEBEB; border: 2px solid var(--red); color: #791F1F; }
+    .story-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .story-buttons .second-button { margin-top: 0; }
+    .story-score { text-align: center; font-size: 18px; font-weight: 700; color: var(--green); margin: 4px 0 12px; }
+    .story-locked { text-align: center; color: var(--muted); font-size: 16px; line-height: 1.5; margin: 30px 10px 6px; }
+    .story-locked .big { font-size: 56px; display: block; margin-bottom: 10px; }
+    .ready-count { font-weight: 700; color: var(--delft); margin: 12px 0 0; }
+  </style>
+</head>
+
+<body>
+  <!-- All screens are drawn inside this one box by JavaScript -->
+  <div id="app"></div>
+
+  <!-- All categories and words -->
+  <script src="words.js"></script>
+  <!-- Drawings for prepositions -->
+  <script src="pictures.js"></script>
+  <!-- The story generator -->
+  <script src="stories.js"></script>
+
+  <!-- ============================================================
+       JAVASCRIPT: WHAT THE APP DOES
+       ============================================================ -->
+  <script>
+    // ===== 1. SETTINGS =====
+    const GROUP_SIZE = 3;      // about this many new words before each quiz (13 words: 4, 3, 3, 3)
+    const SESSION_SIZE = 13;   // new words in one learning session
+    const REVIEW_SIZE = 10;    // questions in one review session
+    const GOAL = 5;            // correct answers needed to learn a word (5 dots)
+    const OLD_PER_GROUP = 1;   // earlier words mixed into each quiz of a learning session
+    const LOCK_CATEGORIES = false;  // false = every category is open; true = finish one to open the next
+    const UNLOCK_AT = 1;       // a category counts as finished (✓) when every word has this many
+                               // correct answers (1 = after its learning session)
+
+    // When a word comes back for review (spaced repetition, like Memrise)
+    const HOUR = 60 * 60 * 1000;
+    const DAY = 24 * HOUR;
+    const LEARNING_GAPS = [0, 4 * HOUR, 8 * HOUR, 20 * HOUR, 2 * DAY];   // with 1, 2, 3 or 4 green dots
+    const LEARNED_GAPS = [4 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 60 * DAY, 120 * DAY];  // with 5 dots: longer each time you still know it
+    const RISK_HOUR = 18;      // from 18:00 the app warns you when today's lesson is still missing
+
+    // Phone notifications (optional). Paste your OneSignal App ID between the quotes to switch them on.
+    const ONESIGNAL_APP_ID = "";
+
+    // ===== 2. BUTTON AND LABEL TEXTS (Turkish and English) =====
+    const labels = {
+      tr: { next: "İleri", continue: "Devam", learn: "Yeni kelimeler", review: "Tekrar", learned: "öğrenildi", complete: "Tamamlandı ✓",
+            backToCategory: "Kategoriye dön", backToReview: "Tekrar sayfasına dön", backToPath: "Öğrenme yoluna dön",
+            A1: "Başlangıç", A2: "Temel seviye", B1: "Orta seviye", B2: "Üst orta seviye", C1: "İleri seviye", past: "Geçmiş zaman",
+            path: "Öğrenme yolu", stories: "Hikâyeler", reviewTab: "Tekrar", upNext: "Sıradaki", wordsLearned: "kelime öğrenildi",
+            story: "Hikâye", tapHint: "Bir kelimeye dokun: anlamını gör ve dinle.", listen: "🔊 Dinle", showTr: "Çeviri",
+            newStory: "Yeni hikâye", practice: "Alıştırma", correctOf: "doğru", back: "Hikâyeye dön",
+            storyLocked: "Hikâyeler çalıştığın kelimelerden oluşur. Bir kelimeyi bir kez doğru bildiğinde hikâyelerde kullanılabilir; yeşil noktaları doldurman gerekmez.",
+            storyReady: "Hazır cümle türü", storyStudy: "İlk hikâyen için bunlardan birini çalış:",
+            reviewAll: "Tekrar et", difficult: "Zor kelimeler", dueLabel: "kelime tekrar bekliyor",
+            nothingDue: "Şu an tekrar bekleyen kelime yok 🎉", nextReview: "Sonraki tekrar",
+            learningLabel: "Öğreniliyor", learnedLabel: "Öğrenildi", hardLabel: "Zor",
+            dayStreak: "günlük seri", best: "En iyi", todayDone: "Bugünün dersi tamam ✓", todayTodo: "Bugün bir ders yap, serin devam etsin",
+            welcomeTitle: "👋 Tekrar hoş geldin!", welcomeText: "Serin sıfırlandı ama hiç sorun değil. Kısa bir tekrarla kaldığın yerden devam et.",
+            riskTitle: "🔥 Serin tehlikede!", riskText: "Bugün henüz çalışmadın. Kısa bir tekrar serini korur.",
+            startFirst: "Tekrar için önce öğrenme yolundan bir kategori çalış.", repeated: "Tekrar edilen eski kelimeler",
+            notifyOn: "🔔 Bildirimleri aç", notifyDone: "🔔 Bildirimler açık ✓",
+            days: ["Pz", "Pt", "Sa", "Ça", "Pe", "Cu", "Ct"] },
+      en: { next: "Next", continue: "Continue", learn: "Learn new words", review: "Review", learned: "learned", complete: "Complete ✓",
+            backToCategory: "Back to category", backToReview: "Back to review", backToPath: "Back to the learning path",
+            A1: "Beginner", A2: "Elementary", B1: "Intermediate", B2: "Upper intermediate", C1: "Advanced", past: "Past tense",
+            path: "Learning path", stories: "Stories", reviewTab: "Review", upNext: "Up next", wordsLearned: "words learned",
+            story: "Story", tapHint: "Tap a word to see its meaning and hear it.", listen: "🔊 Listen", showTr: "Translation",
+            newStory: "New story", practice: "Practice", correctOf: "correct", back: "Back to story",
+            storyLocked: "Stories are made from the words you study. A word can appear in stories once you answer it correctly one time; you don't need to fill the green dots.",
+            storyReady: "Sentence types ready", storyStudy: "Study one of these for your first story:",
+            reviewAll: "Review", difficult: "Difficult words", dueLabel: "words waiting for review",
+            nothingDue: "Nothing to review right now 🎉", nextReview: "Next review",
+            learningLabel: "Learning", learnedLabel: "Learned", hardLabel: "Difficult",
+            dayStreak: "day streak", best: "Best", todayDone: "Today's lesson done ✓", todayTodo: "Do one lesson today to keep your streak",
+            welcomeTitle: "👋 Welcome back!", welcomeText: "Your streak was reset, but that's fine. Pick up where you left off with a short review.",
+            riskTitle: "🔥 Your streak is in danger!", riskText: "You haven't practised today yet. A short review keeps your streak alive.",
+            startFirst: "To review, first study a category on the learning path.", repeated: "Earlier words you reviewed",
+            notifyOn: "🔔 Turn on notifications", notifyDone: "🔔 Notifications on ✓",
+            days: ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] }
+    };
+
+    // ===== 3. WHAT THE APP REMEMBERS RIGHT NOW =====
+    let screen = "path";       // path, review, stories, category, card, quiz, summary
+    let category = null;       // the category we are in
+    let mode = "learn";        // "learn" = new words with cards, "review" or "difficult" = questions only
+    let sessionFrom = "category";  // where the back arrow of a session goes: "category", "review" or "path"
+    let sessionWords = [];     // the words in this session
+    let oldWords = [];         // earlier words mixed into a learning session
+    let group = 0;             // which quiz group (3 or 4 words) we are on
+    let position = 0;          // which word inside that group
+    let round = "group";       // "group" quiz, "fill" round or "review"
+    let questions = [];        // the quiz queue (wrong answers go back to the end)
+    let picked = null;         // which option was tapped (null = not answered yet)
+    let language = "tr";       // "tr" or "en"
+    let stepsDone = 0;         // for the session progress bar
+    let stepsTotal = 1;
+    let summaryStreak = false; // true when the session that just ended added a day to the streak
+    let pushReady = false;     // notifications are loaded
+
+    // Stories
+    let story = null;          // the current story
+    let storyShowTr = false;   // show translations
+    let storyInfo = null;      // the word that was tapped: { s, p }
+    let storyQuiz = null;      // practice mode: list of blanks
+    let pathScroll = null;     // where you were on the learning path, to come back to the same spot
+
+    // Quick lookup: word text -> word object
+    const wordByKey = {};
+    // Each word has a key: its id if it has one (e.g. "bloem (meel)"), otherwise the word itself
+    function key(w) { return w.id || w.word; }
+    words.forEach(w => { wordByKey[key(w)] = w; });
+    // Quick lookup: category id -> level (A1, A2, B1)
+    const catLevel = {};
+    categories.forEach(c => { catLevel[c.id] = c.level; });
+
+    // ===== 4. SAVED PROGRESS (stays after you close the browser) =====
+    let progress = {};         // e.g. { appel: 2, kat: 1 } = correct answers per word (the green dots)
+    let memory = {};           // per word: { due: when it comes back, step, miss: mistakes, last: last answer }
+    let streak = { count: 0, best: 0, last: null, lastTime: 0, days: [] };   // days in a row you finished a lesson
+
+    function loadProgress() {
+      try {
+        progress = JSON.parse(localStorage.getItem("dutchProgress")) || {};
+        memory = JSON.parse(localStorage.getItem("dutchMemory")) || {};
+        streak = Object.assign(streak, JSON.parse(localStorage.getItem("dutchStreak")) || {});
+        language = localStorage.getItem("dutchLanguage") || "tr";
+      } catch (e) {
+        progress = {};
+        memory = {};
+      }
+      if (!Array.isArray(streak.days)) streak.days = [];
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem("dutchProgress", JSON.stringify(progress));
+        localStorage.setItem("dutchMemory", JSON.stringify(memory));
+        localStorage.setItem("dutchStreak", JSON.stringify(streak));
+        localStorage.setItem("dutchLanguage", language);
+      } catch (e) {}
+    }
+
+    function correctCount(w) {
+      return progress[key(w)] || 0;
+    }
+
+    // A word counts as "learned" for stories once you answered it correctly at least once
+    function isLearned(key) {
+      return (progress[key] || 0) > 0;
+    }
+
+    // ----- Spaced repetition: when does a word come back? -----
+    function dueTime(w) {                      // 0 = right now (also for words from before this feature)
+      const m = memory[key(w)];
+      return m && m.due ? m.due : 0;
+    }
+    function lastSeen(w) {
+      const m = memory[key(w)];
+      return m && m.last ? m.last : 0;
+    }
+    function missCount(w) {
+      const m = memory[key(w)];
+      return m && m.miss ? m.miss : 0;
+    }
+    function byDue(a, b) {                     // the word that waited longest first; with a tie, fewer dots first
+      return dueTime(a) - dueTime(b) || correctCount(a) - correctCount(b);
+    }
+    function seenWords() { return words.filter(w => correctCount(w) > 0); }
+    function dueWords() {
+      const now = Date.now();
+      return seenWords().filter(w => dueTime(w) <= now);
+    }
+    function difficultWords() {
+      return shuffle(words.filter(w => missCount(w) > 0)).sort((a, b) => missCount(b) - missCount(a));
+    }
+    function nextDueIn() {                     // milliseconds until the next word is due
+      const now = Date.now();
+      const times = seenWords().map(dueTime).filter(time => time > now);
+      return times.length ? Math.min(...times) - now : 0;
+    }
+
+    // Save one answer: green dot, next review time, mistakes
+    function recordAnswer(w, right) {
+      const k = key(w);
+      const m = memory[k] || (memory[k] = {});
+      const now = Date.now();
+      const before = progress[k] || 0;
+      if (right) {
+        const after = Math.min(GOAL, before + 1);
+        progress[k] = after;
+        if (before >= GOAL) {                  // already learned: it comes back later each time
+          m.step = Math.min((m.step || 0) + 1, LEARNED_GAPS.length - 1);
+          m.due = now + LEARNED_GAPS[m.step];
+        } else if (after >= GOAL) {            // just learned (5 dots)
+          m.step = 0;
+          m.due = now + LEARNED_GAPS[0];
+        } else {                               // still learning
+          m.due = now + LEARNING_GAPS[after];
+        }
+        if (mode === "difficult" && m.miss) m.miss--;
+      } else {
+        if (before > 0) m.miss = Math.min(9, (m.miss || 0) + 1);   // mistakes on brand-new words don't count
+        if (before >= GOAL) progress[k] = GOAL - 1;                 // forgot a learned word: one dot comes off
+        m.step = 0;
+        m.due = now;                           // comes back soon
+      }
+      m.last = now;
+      saveProgress();
+    }
+
+    // Words for a review session: the ones that are due first, then the ones that are due soonest
+    function pickReviewWords(size) {
+      const now = Date.now();
+      const seen = shuffle(seenWords());
+      const due = seen.filter(w => dueTime(w) <= now).sort(byDue);
+      const later = seen.filter(w => dueTime(w) > now)
+        .sort((a, b) => (correctCount(a) >= GOAL) - (correctCount(b) >= GOAL) || dueTime(a) - dueTime(b));
+      return due.concat(later).slice(0, size);
+    }
+
+    // Earlier words (from other categories) that are mixed into a learning session
+    function pickOldWords(count, exclude) {
+      if (count <= 0) return [];
+      const now = Date.now();
+      const pool = shuffle(seenWords().filter(w => !exclude.includes(w) && (!category || w.cat !== category.id)));
+      const due = pool.filter(w => dueTime(w) <= now).sort(byDue);
+      const rested = pool.filter(w => dueTime(w) > now && correctCount(w) < GOAL && now - lastSeen(w) > HOUR)
+        .sort((a, b) => lastSeen(a) - lastSeen(b));
+      return due.concat(rested).slice(0, count);
+    }
+
+    // ----- Streak: days in a row with at least one finished lesson -----
+    function dayKey(date) {                    // "2026-11-26" in your own time zone
+      const d = date || new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    function dayDiff(from, to) {               // whole days between two day keys
+      const [y1, m1, d1] = from.split("-").map(Number);
+      const [y2, m2, d2] = to.split("-").map(Number);
+      return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / DAY);
+    }
+    function practicedToday() { return streak.last === dayKey(); }
+    function currentStreak() {                 // 0 when a whole day was missed
+      if (!streak.last) return 0;
+      return dayDiff(streak.last, dayKey()) <= 1 ? streak.count : 0;
+    }
+    function markPracticeToday() {             // returns true when today is new for the streak
+      const today = dayKey();
+      if (streak.last === today) return false;
+      streak.count = streak.last && dayDiff(streak.last, today) === 1 ? streak.count + 1 : 1;
+      streak.best = Math.max(streak.best || 0, streak.count);
+      streak.last = today;
+      streak.days = streak.days.concat(today).slice(-60);
+      return true;
+    }
+
+    // ===== 5. VOICE =====
+    // Browsers load their voices a moment AFTER the page opens,
+    // so we search again every time the browser says the list has changed.
+    let dutchVoice = null;
+
+    function findDutchVoice() {
+      const voices = speechSynthesis.getVoices();
+      dutchVoice =
+        voices.find(v => v.lang.replace("_", "-") === "nl-NL") ||   // first choice: Netherlands Dutch
+        voices.find(v => v.lang.toLowerCase().startsWith("nl")) ||  // second choice: any Dutch (e.g. Belgian)
+        null;
+    }
+
+    function speakText(text) {
+      try {
+        if (!dutchVoice) findDutchVoice();
+        const voice = new SpeechSynthesisUtterance(text);
+        voice.lang = "nl-NL";
+        voice.rate = 0.85;
+        if (dutchVoice) voice.voice = dutchVoice;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(voice);
+      } catch (e) {}
+    }
+
+    function speak(w) { speakText(fullWord(w)); }
+    function stopSpeaking() { try { speechSynthesis.cancel(); } catch (e) {} }
+
+    // ===== 6. SMALL HELPERS =====
+    const app = document.getElementById("app");
+
+    function t(key) { return labels[language][key]; }
+
+    function shuffle(list) {
+      const copy = list.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function meaning(item) { return language === "tr" ? item.tr : item.en; }
+    function exampleMeaning(w) { return language === "tr" ? w.exampleTr : w.exampleEn; }
+    function fullWord(w) { return w.article ? w.article + " " + w.word : w.word; }
+    function capitalize(text) { return text.charAt(0).toUpperCase() + text.slice(1); }
+    function wordsIn(cat) { return words.filter(w => w.cat === cat.id); }
+    function newWordsIn(cat) { return wordsIn(cat).filter(w => correctCount(w) === 0); }
+    function seenWordsIn(cat) { return wordsIn(cat).filter(w => correctCount(w) > 0); }
+    function learnedIn(cat) { return wordsIn(cat).filter(w => correctCount(w) >= GOAL).length; }
+    function groupSizes(n) {                  // splits a session into quiz groups of about GROUP_SIZE words
+      const count = Math.max(1, Math.round(n / GROUP_SIZE));
+      const base = Math.floor(n / count), extra = n % count;
+      return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
+    }
+    function groupCount() { return groupSizes(sessionWords.length).length; }
+    function groupWords() {
+      const sizes = groupSizes(sessionWords.length);
+      const start = sizes.slice(0, group).reduce((a, b) => a + b, 0);
+      return sessionWords.slice(start, start + sizes[group]);
+    }
+    function oldWordsFor(g) { return oldWords.slice(g * OLD_PER_GROUP, (g + 1) * OLD_PER_GROUP); }
+
+    function inTimeText(ms) {                  // "3 saat sonra" / "in 3 hours"
+      const hours = Math.max(1, Math.round(ms / HOUR));
+      if (language === "tr") return hours < 48 ? `${hours} saat sonra` : `${Math.round(hours / 24)} gün sonra`;
+      return hours < 48 ? `in ${hours} hour${hours === 1 ? "" : "s"}` : `in ${Math.round(hours / 24)} days`;
+    }
+
+    // A drawing (for prepositions) or the emoji
+    function pictureHTML(w) {
+      const svg = wordPictures[w.word];
+      return svg ? `<span class="pic">${svg}</span>` : w.emoji;
+    }
+    function categoryIconHTML(cat) {
+      const svg = cat.picture && wordPictures[cat.picture];
+      return svg ? `<span class="pic">${svg}</span>` : cat.emoji;
+    }
+
+    // ----- the learning path: which categories are open -----
+    function isFinished(cat) {                 // every word answered correctly at least UNLOCK_AT times
+      return wordsIn(cat).every(w => correctCount(w) >= UNLOCK_AT);
+    }
+    function isStarted(cat) {
+      return wordsIn(cat).some(w => correctCount(w) > 0);
+    }
+    function isUnlocked(i) {
+      if (!LOCK_CATEGORIES || i === 0) return true;
+      return isFinished(categories[i - 1]) || isStarted(categories[i]);
+    }
+    function currentStep() {                   // the first open category that is not finished yet
+      return categories.findIndex((cat, i) => isUnlocked(i) && !isFinished(cat));
+    }
+
+    function articleHTML(w) {
+      return w.article ? `<span class="article ${w.article}">${w.article}</span>` : "";
+    }
+
+    function dotsHTML(w) {
+      let html = "";
+      for (let i = 0; i < GOAL; i++) {
+        html += `<span class="dot ${i < correctCount(w) ? "on" : ""}"></span>`;
+      }
+      return `<div class="dots">${html}</div>`;
+    }
+
+    function wordRowsHTML(list) {
+      return list.map(w => `
+        <div class="word-row ${correctCount(w) === 0 ? "unseen" : ""}">
+          <span class="row-emoji">${pictureHTML(w)}</span>
+          <div class="row-text">
+            <p class="row-word">${fullWord(w)}</p>
+            <p class="row-meaning">${meaning(w)}</p>
+          </div>
+          ${dotsHTML(w)}
+        </div>`).join("");
+    }
+
+    function languageSwitchHTML() {
+      return `
+        <div class="lang-switch">
+          <button class="${language === "tr" ? "active" : ""}" onclick="setLanguage('tr')">TR</button>
+          <button class="${language === "en" ? "active" : ""}" onclick="setLanguage('en')">EN</button>
+        </div>`;
+    }
+
+    // Top bar of the main screens: streak and TR/EN
+    function headerHTML() {
+      return `
+        <div class="top sticky">
+          <button class="streak ${practicedToday() ? "" : "off"}" aria-label="Streak" onclick="showReview()"><span class="flame">🔥</span>${currentStreak()}</button>
+          ${languageSwitchHTML()}
+        </div>`;
+    }
+
+    // Menu at the bottom of the main screens. The red number = words waiting for review.
+    function navHTML() {
+      const due = dueWords().length;
+      const badge = due ? `<b class="nav-badge">${due > 99 ? "99+" : due}</b>` : "";
+      const item = (name, icon, label, action, extra) => `
+        <button class="${screen === name ? "active" : ""}" onclick="${action}">
+          <span class="nav-icon-wrap"><span class="nav-icon">${icon}</span>${extra || ""}</span>${label}
+        </button>`;
+      return `
+        <nav class="bottom-nav"><div class="nav-inner">
+          ${item("path", "🗺️", t("path"), "showPath()")}
+          ${item("review", "🔁", t("reviewTab"), "showReview()", badge)}
+          ${item("stories", "📖", t("stories"), "showStories()")}
+        </div></nav>`;
+    }
+
+    // Top bar during a session: back arrow, name, TR/EN, progress
+    function sessionTitle() {
+      if (sessionFrom === "category") return category.nl;
+      return mode === "difficult" ? t("difficult") : t("reviewTab");
+    }
+    function sessionTopHTML() {
+      const percent = Math.min(100, Math.round(stepsDone / stepsTotal * 100));
+      return `
+        <div class="top">
+          <div class="top-left">
+            <button class="back" aria-label="Back" onclick="leaveSession()">←</button>
+            <span class="top-title">${sessionTitle()}</span>
+          </div>
+          ${languageSwitchHTML()}
+        </div>
+        <div class="progress"><div style="width: ${percent}%"></div></div>`;
+    }
+
+    // Fill-in-the-blank: find the word (with its article if the sentence has it) in the example
+    function findBlank(w) {
+      const sentence = w.example;
+      const tryFind = (text) => {
+        const safe = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const match = sentence.match(new RegExp("(^|[^\\p{L}])(" + safe + ")(?![\\p{L}])", "iu"));
+        if (!match) return null;
+        const start = match.index + match[1].length;
+        return { before: sentence.slice(0, start), answer: match[2], after: sentence.slice(start + match[2].length) };
+      };
+      let blank = null;
+      if (w.blank) {
+        // Verbs: the sentence uses a conjugated form, e.g. "werkt" or "gewerkt"
+        blank = tryFind(w.blank);
+        if (!blank) return null;
+        blank.withArticle = false;
+        blank.capital = blank.answer.charAt(0) !== blank.answer.charAt(0).toLowerCase();
+        return blank;
+      }
+      blank = w.article ? tryFind(w.article + " " + w.word) : null;
+      if (blank) {
+        blank.withArticle = true;
+      } else {
+        blank = tryFind(w.word);
+        if (!blank) return null;
+        blank.withArticle = false;
+      }
+      blank.capital = blank.answer.charAt(0) !== blank.answer.charAt(0).toLowerCase();
+      return blank;
+    }
+
+    function fillOptionText(option, blank) {
+      const text = blank.withArticle ? fullWord(option) : option.word;
+      return blank.capital ? capitalize(text) : text;
+    }
+
+    // ----- Verbs in fill-in-the-blank -----
+    // We don't test grammar: every option is a DIFFERENT verb in the SAME form as the answer,
+    // e.g. "Zij ___ brood." → koopt / leest / drinkt / zoekt. The translation shows which verb fits.
+    const PERSONS = ["ik", "jij", "hij", "wij"];
+    const AUX_WORDS = ["heb", "hebt", "heeft", "hebben", "ben", "bent", "is", "zijn", "had", "hadden", "was", "waren"];
+
+    function participle(w) { return w.perfect.split(" ").pop(); }   // "heb gewerkt" → "gewerkt"
+    function auxiliary(w) { return w.perfect.split(" ")[0]; }       // "heb" or "ben"
+    function verbForm(w, slot) {               // slot: ik, jij, hij, wij, inf (infinitive) or part (participle)
+      if (slot === "inf") return w.word;
+      if (slot === "part") return participle(w);
+      return w.present[PERSONS.indexOf(slot)];
+    }
+
+    // Which form is used in the example sentence?
+    function verbSlot(w, blank) {
+      const answer = blank.answer.toLowerCase();
+      const slots = PERSONS.concat(["inf", "part"]).filter(s => verbForm(w, s).toLowerCase() === answer);
+      if (slots.length <= 1) return slots[0] || null;
+      const tokens = text => text.toLowerCase().match(/\p{L}+/gu) || [];
+      const before = tokens(blank.before);
+      const after = tokens(blank.after);
+      if (slots.includes("part") && before.concat(after).some(x => AUX_WORDS.includes(x))) return "part";
+      const rest = slots.filter(s => s !== "part");
+      if (rest.length === 1) return rest[0];
+      if (rest.includes("wij")) return "wij";
+      const previous = before[before.length - 1];
+      const following = after[0];
+      if (rest.includes("ik") && (previous === "ik" || ["ik", "jij", "je"].includes(following))) return "ik";
+      if (rest.includes("jij") && ["jij", "je", "u"].includes(previous)) return "jij";
+      if (rest.includes("hij")) return "hij";
+      return rest[0];
+    }
+
+    // Other verbs in the same form. prefer(v) = verbs to try first (e.g. the ones you learned)
+    function verbDistractors(word, slot, count, prefer) {
+      const answer = verbForm(word, slot).toLowerCase();
+      const verbs = words.filter(v => v.present && v !== word);
+      const usable = (v, sameAux) =>
+        !verbForm(v, slot).includes(" ") &&          // "leg uit" or "zich vergissen" doesn't fit in one gap
+        !(sameAux && slot === "part" && auxiliary(v) !== auxiliary(word));   // gegaan (ben) vs gewerkt (heb)
+      const tiers = [];
+      if (prefer) tiers.push(prefer);
+      tiers.push(v => v.cat === word.cat);
+      tiers.push(v => catLevel[v.cat] === catLevel[word.cat]);
+      tiers.push(() => true);
+      const out = [];
+      const used = new Set([answer]);
+      for (const sameAux of [true, false]) {
+        for (const tier of tiers) {
+          for (const v of shuffle(verbs.filter(v => usable(v, sameAux) && tier(v)))) {
+            const form = verbForm(v, slot);
+            if (used.has(form.toLowerCase())) continue;
+            used.add(form.toLowerCase());
+            out.push(form);
+            if (out.length >= count) return out;
+          }
+        }
+      }
+      return out;
+    }
+
+    function verbFillOptions(word, blank) {
+      const slot = verbSlot(word, blank);
+      if (!slot) return null;
+      const fix = text => blank.capital ? capitalize(text) : text;
+      const options = [{ text: blank.answer, correct: true }];
+      verbDistractors(word, slot, 3).forEach(f => options.push({ text: fix(f), correct: false }));
+      return shuffle(options);
+    }
+
+    // The conjugation box on a verb card
+    function conjugationHTML(w) {
+      if (!w.present) return "";
+      const persons = ["ik", "jij", "hij/zij", "wij"];
+      let cells = "";
+      w.present.forEach((form, i) => {
+        cells += `<div><span>${persons[i]}</span> ${form}</div>`;
+      });
+      const past = w.perfect ? `<p class="perfect"><span>${t("past")}:</span> ik ${w.perfect}</p>` : "";
+      return `<div class="conjugation"><div class="conj-grid">${cells}</div>${past}</div>`;
+    }
+
+    // ===== 7. SCREENS (each function draws one screen) =====
+
+    // Welcome back / streak in danger: a card at the top of the learning path
+    function comebackHTML() {
+      const seen = seenWords().length;
+      if (!seen || !streak.last || practicedToday()) return "";
+      const gap = dayDiff(streak.last, dayKey());
+      let title, text, style = "";
+      if (gap >= 2) {
+        title = t("welcomeTitle"); text = t("welcomeText");
+      } else if (gap === 1 && new Date().getHours() >= RISK_HOUR) {
+        title = t("riskTitle"); text = t("riskText"); style = "warm";
+      } else {
+        return "";
+      }
+      return `
+        <div class="notice ${style}">
+          <p class="notice-title">${title}</p>
+          <p class="notice-text">${text}</p>
+          <button class="main-button" onclick="startGlobalReview()">${t("reviewAll")} · ${Math.min(seen, REVIEW_SIZE)}</button>
+        </div>`;
+    }
+
+    // The learning path: A1, A2, B1, B2 and C1, one category after another
+    function showPath() {
+      screen = "path";
+      stopSpeaking();
+      const current = currentStep();
+      let totalLearned = 0;
+      let html = "";
+      let lastLevel = null;
+
+      categories.forEach((cat, i) => {
+        if (cat.level !== lastLevel) {
+          html += `<p class="level-header">${cat.level} <span>· ${t(cat.level)}</span></p>`;
+          lastLevel = cat.level;
+        }
+        const all = wordsIn(cat);
+        const learned = learnedIn(cat);
+        totalLearned += learned;
+        const open = isUnlocked(i);
+        let status = "";
+        if (!open) status = "🔒";
+        else if (i === current) status = `<span class="badge-next">${t("upNext")}</span>`;
+        else if (isFinished(cat)) status = `<span class="status-done">✓</span>`;
+
+        html += `
+          <button class="step ${open ? "" : "locked"} ${i === current ? "current" : ""}" ${open ? `onclick="openCategory(${i})"` : "disabled"}>
+            <span class="step-num">${i + 1}</span>
+            <span class="step-icon" style="background: ${cat.color}">${categoryIconHTML(cat)}</span>
+            <span class="step-text">
+              <span class="step-name">${cat.nl}</span>
+              <span class="step-meaning">${meaning(cat)} · ${learned} / ${all.length}</span>
+              <span class="step-bar"><span style="width: ${Math.round(learned / all.length * 100)}%"></span></span>
+            </span>
+            <span class="step-status">${status}</span>
+          </button>`;
+      });
+
+      const notice = comebackHTML();
+      app.className = "with-nav";
+      app.innerHTML = headerHTML() + `
+        <p class="path-title">Nederlands</p>
+        <p class="path-subtitle">${totalLearned} / ${words.length} ${t("wordsLearned")}</p>
+        ${notice}
+        ${html}` + navHTML();
+
+      if (pathScroll !== null) {
+        // Coming back: return to the same spot on the path
+        window.scrollTo(0, pathScroll);
+      } else if (notice) {
+        // Opening the app with a welcome card: show it
+        window.scrollTo(0, 0);
+      } else {
+        // First time: scroll to the category you are working on
+        const target = document.querySelector(".step.current");
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: "center" });
+      }
+    }
+
+    // Remember the scroll position before leaving the learning path
+    function rememberPathScroll() {
+      if (screen === "path") pathScroll = window.scrollY;
+    }
+
+    function openCategory(i) {
+      if (!isUnlocked(i)) return;
+      rememberPathScroll();
+      category = categories[i];
+      showCategory();
+    }
+
+    // The review screen: streak, words waiting for review, difficult words
+    function showReview() {
+      rememberPathScroll();
+      screen = "review";
+      window.scrollTo(0, 0);
+      stopSpeaking();
+      const seen = seenWords().length;
+      const due = dueWords().length;
+      const hard = difficultWords().length;
+      const learnedCount = words.filter(w => correctCount(w) >= GOAL).length;
+
+      // the last 7 days: a flame for every day you finished a lesson
+      let week = "";
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const done = streak.days.includes(dayKey(d));
+        week += `<div class="${i === 0 ? "today" : ""}">${t("days")[d.getDay()]}<span class="day-dot ${done ? "on" : ""}">${done ? "✓" : ""}</span></div>`;
+      }
+
+      let reviewPart;
+      if (!seen) {
+        reviewPart = `<p class="due-label" style="margin: 0">${t("startFirst")}</p>`;
+      } else {
+        reviewPart = (due
+            ? `<p class="due-number">${due}</p><p class="due-label">${t("dueLabel")}</p>`
+            : `<p class="due-label">${t("nothingDue")}<br>${t("nextReview")}: ${inTimeText(nextDueIn())}</p>`)
+          + `<button class="main-button" onclick="startGlobalReview()">${t("reviewAll")} · ${Math.min(seen, REVIEW_SIZE)}</button>`
+          + (hard ? `<button class="second-button" onclick="startDifficult()">${t("difficult")} · ${Math.min(hard, REVIEW_SIZE)}</button>` : "");
+      }
+
+      app.className = "with-nav";
+      app.innerHTML = headerHTML() + `
+        <p class="path-title">${t("reviewTab")}</p>
+        <div class="panel">
+          <div class="streak-row">
+            <span class="streak-big ${practicedToday() ? "" : "off"}">🔥</span>
+            <div>
+              <p class="streak-count">${currentStreak()} <span>${t("dayStreak")}</span></p>
+              <p class="streak-label">${practicedToday() ? t("todayDone") : t("todayTodo")}<br>${t("best")}: ${streak.best || 0}</p>
+            </div>
+          </div>
+          <div class="week">${week}</div>
+        </div>
+        <div class="panel">${reviewPart}</div>
+        ${seen ? `
+        <div class="stats">
+          <div class="stat"><b>${seen - learnedCount}</b><span>${t("learningLabel")}</span></div>
+          <div class="stat"><b>${learnedCount}</b><span>${t("learnedLabel")}</span></div>
+          <div class="stat"><b>${hard}</b><span>${t("hardLabel")}</span></div>
+        </div>` : ""}
+        ${notifyButtonHTML()}` + navHTML();
+    }
+
+    // The category page: like a Memrise level page
+    function showCategory() {
+      screen = "category";
+      window.scrollTo(0, 0);
+      stopSpeaking();
+      const all = wordsIn(category);
+      const learned = learnedIn(category);
+      const newCount = newWordsIn(category).length;
+      const seenCount = seenWordsIn(category).length;
+
+      let buttons = "";
+      if (newCount > 0) {
+        buttons += `<button class="main-button" onclick="startLearning()">${t("learn")} · ${Math.min(newCount, SESSION_SIZE)}</button>`;
+      }
+      if (seenCount > 0) {
+        buttons += `<button class="${newCount > 0 ? "second-button" : "main-button"}" onclick="startReview()">${t("review")} · ${Math.min(seenCount, REVIEW_SIZE)}</button>`;
+      }
+
+      app.className = "";
+      app.innerHTML = `
+        <div class="top">
+          <button class="back" aria-label="Back to the learning path" onclick="showPath()">←</button>
+          ${languageSwitchHTML()}
+        </div>
+        <div class="cat-header">
+          <div class="cat-emoji" style="background: ${category.color}">${categoryIconHTML(category)}</div>
+          <div>
+            <p class="cat-name">${category.nl}</p>
+            <p class="cat-translation">${category.level} · ${meaning(category)}</p>
+          </div>
+        </div>
+        <p class="cat-count">${learned} / ${all.length} ${t("learned")}</p>
+        <div class="progress green"><div style="width: ${Math.round(learned / all.length * 100)}%"></div></div>
+        ${learned === all.length ? `<p class="complete">${t("complete")}</p>` : ""}
+        <div class="cat-buttons">${buttons}</div>
+        ${wordRowsHTML(all)}`;
+    }
+
+    function showCard() {
+      screen = "card";
+      window.scrollTo(0, 0);
+      const w = groupWords()[position];
+      app.className = "";
+      app.innerHTML = sessionTopHTML() + `
+        <div class="card">
+          <div class="picture" style="background: ${category.color}">${pictureHTML(w)}</div>
+          <div class="card-body">
+            ${articleHTML(w)}
+            <p class="word">${w.word}</p>
+            <div class="sound-row">
+              <span class="ipa">${w.ipa}</span>
+              <button class="speaker" aria-label="Listen again" onclick="speak(groupWords()[position])">🔊</button>
+            </div>
+            ${dotsHTML(w)}
+            ${conjugationHTML(w)}
+            <div class="translation-area">
+              <p class="translation">${meaning(w)}</p>
+              <p class="example">${w.example}</p>
+              <p class="example-translation">${exampleMeaning(w)}</p>
+            </div>
+          </div>
+        </div>
+        <button class="main-button" onclick="next()">${t("next")}</button>`;
+    }
+
+    function showQuestion() {
+      screen = "quiz";
+      window.scrollTo(0, 0);
+      const q = questions[0];
+      let prompt = "";
+
+      if (q.type === "meaning") {
+        prompt = `${articleHTML(q.word)}<p class="word">${q.word.word}</p>`;
+      } else if (q.type === "reverse") {
+        prompt = `<div class="emoji-hint">${pictureHTML(q.word)}</div><p class="translation" style="font-size: 30px">${meaning(q.word)}</p>`;
+      } else if (q.type === "listen") {
+        prompt = `<button class="speaker big-speaker" aria-label="Listen again" onclick="speak(questions[0].word)">🔊</button>`;
+      } else {
+        const b = q.blank;
+        const gap = picked === null
+          ? `<span class="blank">&nbsp;</span>`
+          : `<span class="blank filled">${b.answer}</span>`;
+        prompt = `<p class="sentence">${b.before}${gap}${b.after}</p><p class="example-translation">${exampleMeaning(q.word)}</p>`;
+      }
+
+      let options = "";
+      q.options.forEach((option, i) => {
+        let style = "";
+        if (picked !== null) {
+          if (option.correct) style = "correct";
+          else if (i === picked) style = "wrong";
+          else style = "faded";
+        }
+        let text;
+        if (option.text) text = option.text;
+        else if (q.type === "meaning") text = meaning(option.word);
+        else if (q.type === "fill") text = fillOptionText(option.word, q.blank);
+        else text = fullWord(option.word);
+        options += `<button class="option ${style}" onclick="answer(${i})">${text}</button>`;
+      });
+
+      let after = "";
+      if (picked !== null) {
+        after = `<div class="feedback">${dotsHTML(q.word)}</div>
+                 <button class="main-button" onclick="continueQuiz()">${t("continue")}</button>`;
+      }
+
+      app.className = "";
+      app.innerHTML = sessionTopHTML() + `<div class="question">${prompt}</div>` + options + after;
+    }
+
+    function showSummary() {
+      screen = "summary";
+      window.scrollTo(0, 0);
+      stepsDone = stepsTotal;
+      const win = summaryStreak ? `
+        <div class="streak-win">
+          <span class="flame-big">🔥</span>
+          <p class="streak-count">${streak.count} <span>${t("dayStreak")}</span></p>
+          <p class="streak-label">${t("todayDone")}</p>
+        </div>` : "";
+      const backText = sessionFrom === "category" ? t("backToCategory") : sessionFrom === "path" ? t("backToPath") : t("backToReview");
+      app.className = "";
+      app.innerHTML = sessionTopHTML() + `
+        <p class="done-title">Goed gedaan! 🎉</p>
+        ${win}
+        ${wordRowsHTML(sessionWords)}
+        ${oldWords.length ? `<p class="section-label">${t("repeated")}</p>${wordRowsHTML(oldWords)}` : ""}
+        <button class="main-button" style="margin-top: 24px" onclick="leaveSession()">${backText}</button>`;
+    }
+
+    // ----- Stories -----
+    function storyPartText(part) {
+      return part.cap ? capitalize(part.t) : part.t;
+    }
+    function storySentenceText(sentence) {
+      return sentence.parts.map(storyPartText).join("");
+    }
+
+    // Which categories would bring the first story closer? We try each one: "what if you studied it?"
+    function storyUnlockHint() {
+      const ready = storyTypesReady();
+      const picks = [];
+      categories.forEach((cat, i) => {
+        const unseen = wordsIn(cat).filter(w => correctCount(w) === 0);
+        if (!unseen.length) return;
+        unseen.forEach(w => { progress[key(w)] = 1; });
+        const gain = storyTypesReady() - ready;
+        unseen.forEach(w => { delete progress[key(w)]; });
+        if (gain > 0) picks.push({ i, gain });
+      });
+      picks.sort((a, b) => b.gain - a.gain || a.i - b.i);
+      return { ready, picks: picks.slice(0, 3) };
+    }
+
+    function showStories() {
+      rememberPathScroll();
+      const entering = screen !== "stories";
+      screen = "stories";
+      stopSpeaking();
+      if (entering) window.scrollTo(0, 0);
+      if (!story) {
+        story = makeStory();
+        storyQuiz = null;
+        storyInfo = null;
+      }
+      app.className = "with-nav";
+
+      if (!story) {
+        const hint = storyUnlockHint();
+        let rows = "";
+        hint.picks.forEach(p => {
+          const cat = categories[p.i];
+          rows += `
+            <button class="step" onclick="openCategory(${p.i})">
+              <span class="step-icon" style="background: ${cat.color}">${categoryIconHTML(cat)}</span>
+              <span class="step-text">
+                <span class="step-name">${cat.nl}</span>
+                <span class="step-meaning" style="margin-bottom: 0">${cat.level} · ${meaning(cat)}</span>
+              </span>
+            </button>`;
+        });
+        app.innerHTML = headerHTML() + `
+          <div class="story-locked">
+            <span class="big">📖</span>${t("storyLocked")}
+            <p class="ready-count">${t("storyReady")}: ${Math.min(hint.ready, STORY_MIN)} / ${STORY_MIN}</p>
+          </div>
+          ${rows ? `<p class="section-label">${t("storyStudy")}</p>${rows}` : ""}` + navHTML();
+        return;
+      }
+
+      let lines = "";
+      story.sentences.forEach((s, si) => {
+        const blank = storyQuiz ? storyQuiz.blanks.find(b => b.s === si) : null;
+        let nl = "";
+        s.parts.forEach((part, pi) => {
+          if (blank && blank.p === pi) {
+            const shown = blank.answered === null ? "&nbsp;" : storyPartText(part);
+            const cls = blank.answered === null ? "" : (blank.options[blank.answered].correct ? "right" : "missed");
+            nl += `<span class="story-blank ${cls}">${shown}</span>`;
+          } else if (part.k && !storyQuiz) {
+            nl += `<button class="story-word ${part.verb ? "verb" : ""}" onclick="tapStoryWord(${si}, ${pi})">${storyPartText(part)}</button>`;
+          } else {
+            nl += storyPartText(part);
+          }
+        });
+
+        let extra = "";
+        if (blank) {
+          const hint = storyHint(s.parts[blank.p]);
+          extra += `<p class="blank-hint">${hint}</p><div class="chips">`;
+          blank.options.forEach((o, oi) => {
+            let cls = "";
+            if (blank.answered !== null) {
+              if (o.correct) cls = "correct";
+              else if (oi === blank.answered) cls = "wrong";
+            }
+            extra += `<button class="chip ${cls}" onclick="answerStoryBlank(${storyQuiz.blanks.indexOf(blank)}, ${oi})">${o.text}</button>`;
+          });
+          extra += `</div>`;
+        }
+        if (storyInfo && storyInfo.s === si && !storyQuiz) {
+          const w = wordByKey[s.parts[storyInfo.p].k];
+          const label = w.present ? `${w.word} (${meaning(w)})` : `${fullWord(w)} · ${meaning(w)}`;
+          extra += `<p class="story-info">${label}</p>`;
+        }
+        if (storyShowTr && !storyQuiz) extra += `<p class="story-tr">${language === "tr" ? s.tr : s.en}</p>`;
+
+        lines += `<div class="story-line"><p class="story-nl">${nl}</p>${extra}</div>`;
+      });
+
+      let bottom = "";
+      if (storyQuiz) {
+        const done = storyQuiz.blanks.every(b => b.answered !== null);
+        if (done) {
+          const right = storyQuiz.blanks.filter(b => b.options[b.answered].correct).length;
+          bottom += `<p class="story-score">${right} / ${storyQuiz.blanks.length} ${t("correctOf")}</p>`;
+        }
+        bottom += `<div class="story-buttons">
+          <button class="second-button" onclick="leaveStoryPractice()">${t("back")}</button>
+          <button class="main-button" style="margin-top:0" onclick="newStory()">${t("newStory")}</button>
+        </div>`;
+      } else {
+        bottom += `<div class="story-buttons">
+          <button class="second-button" onclick="listenStory()">${t("listen")}</button>
+          <button class="second-button" onclick="toggleStoryTranslation()">${t("showTr")}</button>
+          <button class="second-button" onclick="startStoryPractice()">${t("practice")}</button>
+          <button class="main-button" style="margin-top:0" onclick="newStory()">${t("newStory")}</button>
+        </div>`;
+      }
+
+      app.innerHTML = headerHTML() + `
+        <div class="story-card">
+          <p class="story-label">${t("story")}</p>
+          <p class="story-title">${story.title}</p>
+          ${storyQuiz ? "" : `<p class="story-hint">${t("tapHint")}</p>`}
+          ${lines}
+        </div>
+        ${bottom}` + navHTML();
+    }
+
+    // The hint under a gap in story practice: the meaning (the options are words in the same form)
+    function storyHint(part) {
+      return meaning(wordByKey[part.k]);
+    }
+
+    function tapStoryWord(si, pi) {
+      storyInfo = { s: si, p: pi };
+      const part = story.sentences[si].parts[pi];
+      const w = wordByKey[part.k];
+      speakText(w.present ? part.t : fullWord(w));
+      showStories();
+    }
+
+    function listenStory() {
+      speakText(story.sentences.map(storySentenceText).join(" "));
+    }
+
+    function toggleStoryTranslation() {
+      storyShowTr = !storyShowTr;
+      showStories();
+    }
+
+    function newStory() {
+      story = makeStory();
+      storyInfo = null;
+      storyQuiz = null;
+      showStories();
+    }
+
+    // Practice: one blank in up to 4 sentences, choose the right word
+    function startStoryPractice() {
+      const blanks = [];
+      story.sentences.forEach((s, si) => {
+        const candidates = s.parts.map((p, pi) => ({ p, pi })).filter(x => x.p.k && x.p.alts && x.p.alts.length > 0);
+        if (!candidates.length) return;
+        const verbs = candidates.filter(x => x.p.verb);
+        const pickFrom = verbs.length && Math.random() < 0.5 ? verbs : candidates;
+        const c = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+        const fix = text => c.p.cap ? capitalize(text) : text;
+        const options = [{ text: storyPartText(c.p), correct: true }]
+          .concat(shuffle(c.p.alts).slice(0, 3).map(a => ({ text: fix(a), correct: false })));
+        blanks.push({ s: si, p: c.pi, options: shuffle(options), answered: null });
+      });
+      storyQuiz = { blanks: shuffle(blanks).slice(0, 4) };
+      storyInfo = null;
+      stopSpeaking();
+      showStories();
+    }
+
+    function answerStoryBlank(bi, oi) {
+      const blank = storyQuiz.blanks[bi];
+      if (blank.answered !== null) return;
+      blank.answered = oi;
+      speakText(storySentenceText(story.sentences[blank.s]));
+      showStories();
+    }
+
+    function leaveStoryPractice() {
+      storyQuiz = null;
+      showStories();
+    }
+
+    // ===== 8. ACTIONS (what happens when you tap) =====
+
+    // LEARN session: about 3 cards + quiz, four times (13 words), then fill-in-the-blank on all words.
+    // Each quiz also asks one earlier word from another category (if one is waiting for review).
+    function startLearning() {
+      mode = "learn";
+      sessionFrom = "category";
+      sessionWords = newWordsIn(category).slice(0, SESSION_SIZE);
+      if (!sessionWords.length) return;
+      oldWords = pickOldWords(groupCount() * OLD_PER_GROUP, sessionWords);
+      group = 0;
+      position = 0;
+      stepsDone = 0;
+      stepsTotal = sessionWords.length * 3 + oldWords.length;   // card + quiz + fill-in for each new word, plus the earlier words
+      showCard();
+      speak(groupWords()[0]);
+    }
+
+    // REVIEW of one category (from the category page)
+    function startReview() {
+      mode = "review";
+      sessionFrom = "category";
+      oldWords = [];
+      sessionWords = shuffle(seenWordsIn(category)).sort(byDue).slice(0, REVIEW_SIZE);
+      if (!sessionWords.length) return;
+      stepsDone = 0;
+      stepsTotal = sessionWords.length;
+      startQuiz(sessionWords, "review");
+    }
+
+    // REVIEW of all categories together: the words that are due first
+    function startGlobalReview() {
+      const list = pickReviewWords(REVIEW_SIZE);
+      if (!list.length) return;
+      rememberPathScroll();
+      mode = "review";
+      sessionFrom = screen === "path" ? "path" : "review";
+      oldWords = [];
+      sessionWords = list;
+      stepsDone = 0;
+      stepsTotal = sessionWords.length;
+      startQuiz(sessionWords, "review");
+    }
+
+    // DIFFICULT words: the ones you got wrong most often
+    function startDifficult() {
+      const list = difficultWords().slice(0, REVIEW_SIZE);
+      if (!list.length) return;
+      mode = "difficult";
+      sessionFrom = "review";
+      oldWords = [];
+      sessionWords = list;
+      stepsDone = 0;
+      stepsTotal = sessionWords.length;
+      startQuiz(sessionWords, "review");
+    }
+
+    // The back arrow during a session
+    function leaveSession() {
+      stopSpeaking();
+      if (sessionFrom === "category") showCategory();
+      else if (sessionFrom === "path") showPath();
+      else showReview();
+    }
+
+    function next() {
+      stepsDone++;
+      position++;
+      if (position < groupWords().length) {
+        showCard();
+        speak(groupWords()[position]);
+      } else {
+        startQuiz(groupWords().concat(oldWordsFor(group)), "group");
+      }
+    }
+
+    function makeQuestion(word, type) {
+      let blank = null;
+      let options = null;
+      if (type === "fill") {
+        blank = findBlank(word);
+        if (!blank) type = "meaning";   // safety: sentence without the word
+      }
+      if (type === "fill" && word.present) {
+        options = verbFillOptions(word, blank);
+        if (!options) { type = "meaning"; blank = null; }
+      }
+      if (!options) {
+        // Wrong options come from the same category first, so they are a real challenge
+        let pool = shuffle(words.filter(w => w.cat === word.cat && w !== word));
+        if (pool.length < 3) pool = pool.concat(shuffle(words.filter(w => w.cat !== word.cat)));
+        options = shuffle([word].concat(pool.slice(0, 3))).map(w => ({ word: w, correct: w === word }));
+      }
+      return { word: word, type: type, blank: blank, options: options, correct: false };
+    }
+
+    function randomType() { return shuffle(["meaning", "reverse", "listen", "fill"])[0]; }
+
+    function startQuiz(list, kind) {
+      round = kind;
+      let types;
+      if (kind === "fill") {
+        types = list.map(() => "fill");
+      } else if (kind === "group") {
+        const three = shuffle(["meaning", "reverse", "listen"]);
+        types = list.map((w, i) => oldWords.includes(w) ? randomType() : three[i % 3]);
+      } else {
+        types = list.map(() => randomType());
+      }
+      questions = shuffle(list.map((w, i) => makeQuestion(w, types[i])));
+      picked = null;
+      showQuestion();
+      speakQuestion();
+    }
+
+    function speakQuestion() {
+      const type = questions[0].type;
+      if (type === "meaning" || type === "listen") speak(questions[0].word);
+    }
+
+    function answer(i) {
+      if (picked !== null) return;          // already answered
+      picked = i;
+      const q = questions[0];
+      const right = q.options[i].correct;
+      if (right) {
+        q.correct = true;
+        stepsDone++;
+      }
+      recordAnswer(q.word, right);
+      showQuestion();
+      if (q.type === "fill") speakText(q.word.example);   // read the whole sentence
+      else speak(q.word);
+    }
+
+    function continueQuiz() {
+      const q = questions.shift();
+      if (!q.correct) questions.push(makeQuestion(q.word, q.type));   // wrong: back to the end
+      picked = null;
+
+      if (questions.length > 0) {
+        showQuestion();
+        speakQuestion();
+      } else if (round === "group" && group + 1 < groupCount()) {
+        group++;                                  // next group of new words
+        position = 0;
+        showCard();
+        speak(groupWords()[0]);
+      } else if (round === "group") {
+        startQuiz(sessionWords, "fill");          // all cards done: fill-in-the-blank round
+      } else {
+        finishSession();
+      }
+    }
+
+    function finishSession() {
+      story = null;                             // new words learned: the next story can use them
+      storyQuiz = null;
+      storyInfo = null;
+      summaryStreak = markPracticeToday();      // a finished lesson counts for the streak
+      streak.lastTime = Date.now();             // when you last finished a lesson
+      saveProgress();
+      sendPracticeTags();
+      showSummary();
+    }
+
+    function setLanguage(lang) {
+      language = lang;
+      saveProgress();
+      if (screen === "path") { rememberPathScroll(); showPath(); }
+      if (screen === "review") showReview();
+      if (screen === "stories") showStories();
+      if (screen === "category") showCategory();
+      if (screen === "card") showCard();
+      if (screen === "quiz") showQuestion();
+      if (screen === "summary") showSummary();
+    }
+
+    // ===== 9. PHONE NOTIFICATIONS (optional, with OneSignal) =====
+    // Nothing happens here while ONESIGNAL_APP_ID is empty.
+    // When it is filled in, the app tells OneSignal the time of your last lesson and your streak,
+    // so OneSignal can send "come back" messages on days you haven't practised.
+    function setupNotifications() {
+      if (!ONESIGNAL_APP_ID || location.protocol !== "https:") return;
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      const script = document.createElement("script");
+      script.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+      script.defer = true;
+      document.head.appendChild(script);
+      OneSignalDeferred.push(async function (OneSignal) {
+        await OneSignal.init({
+          appId: ONESIGNAL_APP_ID,
+          serviceWorkerPath: "push/onesignal/OneSignalSDKWorker.js",
+          serviceWorkerParam: { scope: "/push/onesignal/" }
+        });
+        pushReady = true;
+        sendPracticeTags();
+        if (screen === "review") showReview();
+      });
+    }
+
+    function notificationsAllowed() {
+      try { return !!(pushReady && window.OneSignal && OneSignal.Notifications.permission); } catch (e) { return false; }
+    }
+
+    function notifyButtonHTML() {
+      if (!ONESIGNAL_APP_ID || !pushReady) return "";
+      const on = notificationsAllowed();
+      return `<button class="second-button" style="margin-top: 14px" ${on ? "disabled" : ""} onclick="askNotifications()">${on ? t("notifyDone") : t("notifyOn")}</button>`;
+    }
+
+    function askNotifications() {
+      if (!pushReady) return;
+      OneSignalDeferred.push(async function (OneSignal) {
+        try { await OneSignal.Notifications.requestPermission(); } catch (e) {}
+        sendPracticeTags();
+        if (screen === "review") showReview();
+      });
+    }
+
+    function sendPracticeTags() {
+      if (!pushReady) return;
+      OneSignalDeferred.push(function (OneSignal) {
+        try {
+          OneSignal.User.addTags({
+            last_practice: String(Math.floor((streak.lastTime || 0) / 1000)),   // seconds, for OneSignal
+            streak: String(currentStreak())
+          });
+        } catch (e) {}
+      });
+    }
+
+    // ===== 10. START THE APP =====
+    // Offline support: only works when the app is online (https), not from your Desktop
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+    loadProgress();
+    try {
+      findDutchVoice();
+      speechSynthesis.onvoiceschanged = findDutchVoice;
+    } catch (e) {}
+    setupNotifications();
+    // When you come back to the app (e.g. the next day), redraw the main screens so the streak is up to date
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      if (screen === "path") { rememberPathScroll(); showPath(); }
+      else if (screen === "review") showReview();
+    });
+    showPath();
+  </script>
+</body>
+</html>
